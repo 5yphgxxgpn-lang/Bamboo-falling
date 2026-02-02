@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wind Drift Simulator</title>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; background: #f0f2f5; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-top: 20px; width: 90%; max-width: 800px; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-size: 0.8em; color: #555; }
+        input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        canvas { background: #fff; border: 1px solid #000; width: 100%; height: 400px; }
+        .results { margin-top: 20px; padding: 15px; background: #e9ecef; border-radius: 4px; }
+        button { grid-column: span 2; padding: 10px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Trajectory Simulator (Wind Drift)</h2>
+    <div class="controls">
+        <div class="input-group"><label>Height (m)</label><input type="number" id="h" value="45"></div>
+        <div class="input-group"><label>Wind Speed (m/s)</label><input type="number" id="vw" value="10"></div>
+        <div class="input-group"><label>Mass (kg)</label><input type="number" id="m" value="0.5"></div>
+        <div class="input-group"><label>Cylinder Length (m)</label><input type="number" id="len" value="0.1"></div>
+        <div class="input-group"><label>Diameter (m)</label><input type="number" id="dia" value="0.05"></div>
+        <button onclick="runSimulation()">Animate Trajectory</button>
+    </div>
+
+    <canvas id="simCanvas"></canvas>
+
+    <div class="results" id="output">
+        Calculations will appear here...
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+function runSimulation() {
+    // 1. Get Inputs
+    const h = parseFloat(document.getElementById('h').value);
+    const vw = parseFloat(document.getElementById('vw').value);
+    const m = parseFloat(document.getElementById('m').value);
+    const L = parseFloat(document.getElementById('len').value);
+    const D = parseFloat(document.getElementById('dia').value);
+    
+    // 2. Constants
+    const g = 9.81;
+    const rho = 1.225;
+    const cd = 1.2;
+    const area = L * D;
+
+    // 3. Physics Calculations
+    const forceX = 0.5 * rho * Math.pow(vw, 2) * cd * area;
+    const accelX = forceX / m;
+    const tTotal = Math.sqrt((2 * h) / g);
+    const distX = 0.5 * accelX * Math.pow(tTotal, 2);
+
+    // Update Text
+    document.getElementById('output').innerHTML = `
+        <strong>Results:</strong><br>
+        Time of Flight: ${tTotal.toFixed(2)}s | 
+        Horizontal Accel: ${accelX.toFixed(4)} m/s² | 
+        <strong>Total Drift: ${distX.toFixed(2)} meters</strong>
+    `;
+
+    // 4. Animation Setup
+    canvas.width = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+    const padding = 40;
+    const scaleX = (canvas.width - padding * 2) / Math.max(distX, 10);
+    const scaleY = (canvas.height - padding * 2) / h;
+
+    let startTime = null;
+
+    function animate(timestamp) {
+        if (!startTime) startTime = timestamp;
+        let elapsed = (timestamp - startTime) / 1000; // convert to seconds
+
+        if (elapsed > tTotal) elapsed = tTotal;
+
+        // Current Positions
+        const currX = 0.5 * accelX * Math.pow(elapsed, 2);
+        const currY = h - (0.5 * g * Math.pow(elapsed, 2));
+
+        // Draw
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Path Trajectory
+        ctx.beginPath();
+        ctx.strokeStyle = '#ff4757';
+        ctx.setLineDash([5, 5]);
+        for(let t=0; t<=elapsed; t+=0.05) {
+            let px = padding + (0.5 * accelX * t**2) * scaleX;
+            let py = padding + (h - (h - 0.5 * g * t**2)) * scaleY;
+            ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Object
+        ctx.beginPath();
+        ctx.arc(padding + currX * scaleX, padding + (h - currY) * scaleY, 8, 0, Math.PI * 2);
+        ctx.fillStyle = '#2f3542';
+        ctx.fill();
+
+        if (elapsed < tTotal) {
+            requestAnimationFrame(animate);
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>
